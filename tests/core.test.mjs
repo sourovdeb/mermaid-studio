@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {templates,validateProject,parseFlow,flowSource,cleanLabel,encodeProject,decodeProject,MAX_SOURCE} from '../dist/core.mjs';
+test('builder preserves nodes, decisions, pills, labels, directions, and edges',()=>{for(const direction of ['LR','TD','RL','BT']){const model={direction,nodes:[{id:'N1',label:'বাংলা français',shape:'box'},{id:'N2',label:'Choice?',shape:'decision'},{id:'N3',label:'End',shape:'pill'}],edges:[{from:'N1',to:'N2',label:'Yes'},{from:'N2',to:'N3',label:''}]};assert.deepEqual(parseFlow(flowSource(model)),model);}});
+test('builder refuses unsupported Mermaid without rewriting',()=>{for(const source of ['sequenceDiagram\n  A->>B: Hi','flowchart LR\n A["Custom ID"]','flowchart LR\n N1["x"]\n classDef custom fill:red','flowchart LR\n N1["x"]\n N1 --> N9','flowchart LR\n N1["x"}\n','flowchart LR\n N1["x"]\n N1["y"]'])assert.equal(parseFlow(source),null);});
+test('flowchart templates roundtrip',()=>{for(const t of templates.filter(t=>t.kind==='Flowchart')){const model=parseFlow(t.source);assert.ok(model);assert.deepEqual(parseFlow(flowSource(model)),model);}});
+test('sharing preserves Unicode and appearance',()=>{const p=validateProject({title:'বাংলা — Réunion',source:'flowchart LR\n N1["ফরাসি"]',theme:'night',look:'handDrawn'});assert.deepEqual(decodeProject(encodeProject(p)),p);});
+test('oversized imports and share links fail',()=>{assert.throws(()=>validateProject({source:'x'.repeat(MAX_SOURCE+1)}));assert.throws(()=>decodeProject('x'.repeat(280001)));assert.throws(()=>decodeProject('invalid'));assert.throws(()=>validateProject(null));});
+test('project input accepts only known appearance values',()=>{assert.deepEqual(validateProject({source:'flowchart LR',title:5,theme:'<script>',look:'evil',direction:'evil'}),{source:'flowchart LR',title:'Untitled diagram',theme:'ocean',look:'classic',direction:'LR'});});
+test('labels cannot inject source lines or Mermaid markup',()=>{const text=cleanLabel('x"]\nN2{"bad"}|<script>');assert.ok(!/["<>|{}\[\]\n]/.test(text));});
